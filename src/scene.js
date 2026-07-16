@@ -10,6 +10,29 @@ function cellToWorld(cell, y, out) {
   return out.set(cell.x - HALF, y, cell.y - HALF);
 }
 
+function createStarGeometry() {
+  const shape = new THREE.Shape();
+  const spikes = 5;
+  const outerR = 0.42;
+  const innerR = 0.18;
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.02,
+    bevelSegments: 2,
+  });
+}
+
 export function createSceneView(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x04060f);
@@ -135,6 +158,27 @@ export function createSceneView(renderer) {
   coinGroup.add(coinLight);
   scene.add(coinGroup);
 
+  // Gold star bonus — appears once per level-up; distinct 5-point shape + brighter glow
+  const STAR_COLOR = { color: 0xfff2b0, emissive: 0xffd23d, light: 0xffe27a };
+  const starGeo = createStarGeometry();
+  const starGroup = new THREE.Group();
+  const star = new THREE.Mesh(
+    starGeo,
+    new THREE.MeshStandardMaterial({
+      color: STAR_COLOR.color,
+      metalness: 1,
+      roughness: 0.15,
+      emissive: STAR_COLOR.emissive,
+      emissiveIntensity: 0.9,
+    })
+  );
+  starGroup.add(star);
+  const starLight = new THREE.PointLight(STAR_COLOR.light, 3.5, 5, 2);
+  starLight.position.y = 0.9;
+  starGroup.add(starLight);
+  starGroup.visible = false;
+  scene.add(starGroup);
+
   // Speed-round purple coin pool (no per-coin lights; emissive + bloom)
   const bonusMat = new THREE.MeshStandardMaterial({
     color: 0xc27bff,
@@ -198,6 +242,7 @@ export function createSceneView(renderer) {
         vz: Math.sin(a) * speed,
         life: 0,
         ttl: 0.5 + Math.random() * 0.35,
+        gravity: 6,
         r: col.r,
         g: col.g,
         b: col.b,
@@ -205,6 +250,32 @@ export function createSceneView(renderer) {
     }
     ripples.push({ age: 0, color: col });
     if (ripples.length > 4) ripples.shift();
+  }
+
+  const CONFETTI_COLORS = [0xffc94d, 0xff5c66, 0x58ff7d, 0x4da3ff, 0xc27bff, 0xffffff].map(
+    (hex) => new THREE.Color(hex)
+  );
+  function starBurst(cell) {
+    cellToWorld(cell, 0.7, burstPos);
+    for (let i = 0; i < 70 && particles.length < MAX_PARTICLES; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 1.5 + Math.random() * 3;
+      const col = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+      particles.push({
+        x: burstPos.x,
+        y: burstPos.y,
+        z: burstPos.z,
+        vx: Math.cos(a) * speed,
+        vy: 2.5 + Math.random() * 3,
+        vz: Math.sin(a) * speed,
+        life: 0,
+        ttl: 0.9 + Math.random() * 0.6,
+        gravity: 2.2,
+        r: col.r,
+        g: col.g,
+        b: col.b,
+      });
+    }
   }
 
   const tmpColor = new THREE.Color();
@@ -275,6 +346,16 @@ export function createSceneView(renderer) {
       coinGroup.visible = false;
     }
 
+    if (game.star) {
+      starGroup.visible = true;
+      cellToWorld(game.star, 0, starGroup.position);
+      starGroup.position.y = 0.65 + Math.sin(time * 4) * 0.1;
+      starGroup.rotation.y = time * 4.2;
+      starGroup.rotation.z = Math.sin(time * 2) * 0.15;
+    } else {
+      starGroup.visible = false;
+    }
+
     const bonusList = game.bonus && game.state === 'running' ? game.bonus.coins : [];
     for (let i = 0; i < bonusCoins.length; i++) {
       const grp = bonusCoins[i];
@@ -298,7 +379,7 @@ export function createSceneView(renderer) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
-      p.vy -= 6 * dt; // gravity
+      p.vy -= p.gravity * dt;
     }
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
@@ -334,5 +415,5 @@ export function createSceneView(renderer) {
     camera.updateProjectionMatrix();
   }
 
-  return { scene, camera, sync, resize, coinBurst };
+  return { scene, camera, sync, resize, coinBurst, starBurst };
 }
