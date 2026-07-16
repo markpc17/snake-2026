@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snake 2026</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: #04060f;
+        font-family: "SF Mono", "Cascadia Code", ui-monospace, Menlo, monospace;
+        color: #d5f6ff;
+        user-select: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior: none;
+      }
+      #app,
+      #app canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #title {
+        position: fixed;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 15px;
+        letter-spacing: 0.55em;
+        text-indent: 0.55em;
+        color: #9feaff;
+        text-shadow: 0 0 12px rgba(56, 224, 255, 0.8);
+      }
+      #title em {
+        font-style: normal;
+        color: #ffc94d;
+        text-shadow: 0 0 12px rgba(255, 190, 60, 0.8);
+      }
+      #hud {
+        position: fixed;
+        top: 14px;
+        left: 16px;
+        right: 16px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+      .chip-group {
+        display: flex;
+        gap: 10px;
+      }
+      .chip {
+        padding: 8px 16px;
+        font-size: 13px;
+        letter-spacing: 0.25em;
+        border: 1px solid rgba(56, 224, 255, 0.28);
+        border-radius: 10px;
+        background: rgba(8, 16, 34, 0.55);
+        backdrop-filter: blur(10px);
+        text-shadow: 0 0 10px rgba(56, 224, 255, 0.7);
+      }
+      .chip span {
+        color: #6ef7ff;
+      }
+      #overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3, 5, 14, 0.45);
+        backdrop-filter: blur(4px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease;
+      }
+      #overlay.visible {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #overlay .panel {
+        text-align: center;
+        padding: 34px 52px;
+        border: 1px solid rgba(255, 70, 100, 0.35);
+        border-radius: 18px;
+        background: rgba(12, 8, 20, 0.6);
+        backdrop-filter: blur(14px);
+        box-shadow: 0 0 60px rgba(255, 40, 80, 0.25);
+      }
+      #overlay h1 {
+        font-size: 26px;
+        letter-spacing: 0.4em;
+        text-indent: 0.4em;
+        color: #ff5d7d;
+        text-shadow: 0 0 18px rgba(255, 60, 100, 0.9);
+        margin-bottom: 14px;
+      }
+      #overlay #final-score {
+        font-size: 15px;
+        letter-spacing: 0.2em;
+        color: #ffd98a;
+        text-shadow: 0 0 12px rgba(255, 190, 60, 0.6);
+        margin-bottom: 18px;
+      }
+      #overlay .hint {
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        color: #8fd8ea;
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      #bonus {
+        position: fixed;
+        top: 96px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 15px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        color: #d9a2ff;
+        text-shadow: 0 0 16px rgba(178, 80, 255, 0.9);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        pointer-events: none;
+      }
+      #bonus.visible {
+        opacity: 1;
+        animation: pulse 1s ease-in-out infinite;
+      }
+      @media (max-width: 700px) {
+        .chip {
+          font-size: 11px;
+          padding: 6px 10px;
+          letter-spacing: 0.15em;
+          white-space: nowrap;
+        }
+        .chip-group {
+          gap: 6px;
+        }
+        #title {
+          top: 58px; /* below the chip row so it never collides */
+        }
+      }
+      #start-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: rgba(3, 5, 14, 0.6);
+        backdrop-filter: blur(6px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease;
+      }
+      #start-overlay.visible {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #start-overlay .panel {
+        text-align: center;
+        padding: 30px 38px;
+        max-width: 380px;
+        max-height: 90vh;
+        overflow-y: auto;
+        border: 1px solid rgba(56, 224, 255, 0.3);
+        border-radius: 18px;
+        background: rgba(8, 14, 28, 0.72);
+        backdrop-filter: blur(14px);
+        box-shadow: 0 0 60px rgba(30, 140, 255, 0.2);
+      }
+      #start-overlay h1 {
+        font-size: 26px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        margin-bottom: 6px;
+        color: #9feaff;
+        text-shadow: 0 0 18px rgba(56, 224, 255, 0.9);
+      }
+      #start-overlay h1 em {
+        font-style: normal;
+        color: #ffc94d;
+        text-shadow: 0 0 18px rgba(255, 190, 60, 0.8);
+      }
+      #start-overlay .tagline {
+        font-size: 10.5px;
+        letter-spacing: 0.2em;
+        color: #6ef7ff;
+        opacity: 0.75;
+        margin-bottom: 20px;
+      }
+      #start-overlay .rules {
+        text-align: left;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #cfeeff;
+        margin-bottom: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      #start-overlay .rules .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      #start-overlay .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: none;
+        box-shadow: 0 0 8px currentColor;
+      }
+      .dot-green {
+        background: #58ff7d;
+        color: #58ff7d;
+      }
+      .dot-red {
+        background: #ff5c66;
+        color: #ff5c66;
+      }
+      .dot-gold {
+        background: #ffc94d;
+        color: #ffc94d;
+      }
+      .dot-purple {
+        background: #c27bff;
+        color: #c27bff;
+      }
+      #start-overlay .lb {
+        margin-bottom: 16px;
+      }
+      #start-overlay .lb-title {
+        font-size: 11px;
+        letter-spacing: 0.3em;
+        text-indent: 0.3em;
+        color: #9feaff;
+        text-shadow: 0 0 10px rgba(56, 224, 255, 0.6);
+        margin-bottom: 8px;
+      }
+      #leaderboard {
+        list-style: none;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        text-align: left;
+      }
+      #leaderboard li {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        color: #cfeeff;
+      }
+      #leaderboard .lb-score {
+        color: #ffd98a;
+      }
+      #name-entry {
+        display: none;
+        margin-bottom: 16px;
+      }
+      #name-entry .ne-label {
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        color: #6ef7ff;
+        margin-bottom: 8px;
+      }
+      #player-name {
+        font-family: inherit;
+        font-size: 13px;
+        letter-spacing: 0.15em;
+        text-align: center;
+        text-transform: uppercase;
+        width: 170px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(56, 224, 255, 0.4);
+        background: rgba(8, 16, 34, 0.7);
+        color: #eafcff;
+        outline: none;
+      }
+      #start-overlay .best-line {
+        font-size: 11px;
+        letter-spacing: 0.15em;
+        color: #ffd98a;
+        text-shadow: 0 0 10px rgba(255, 190, 60, 0.5);
+        margin-bottom: 18px;
+      }
+      #start-button {
+        font-family: inherit;
+        font-size: 13px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        padding: 13px 30px;
+        border-radius: 12px;
+        border: 1px solid rgba(56, 224, 255, 0.5);
+        background: linear-gradient(180deg, rgba(56, 224, 255, 0.2), rgba(56, 224, 255, 0.05));
+        color: #eafcff;
+        text-shadow: 0 0 10px rgba(56, 224, 255, 0.8);
+        cursor: pointer;
+      }
+      #start-button:active {
+        transform: scale(0.96);
+        background: rgba(56, 224, 255, 0.32);
+      }
+      #start-overlay .rules .keyboard-only,
+      #start-overlay .rules .touch-only {
+        display: none;
+      }
+      body:not(.touch) #start-overlay .rules .keyboard-only {
+        display: flex;
+      }
+      body.touch #start-overlay .rules .touch-only {
+        display: flex;
+      }
+      #mute-button {
+        position: fixed;
+        bottom: 16px;
+        right: 16px;
+        z-index: 6;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        border: 1px solid rgba(56, 224, 255, 0.28);
+        background: rgba(8, 16, 34, 0.55);
+        backdrop-filter: blur(10px);
+        color: #6ef7ff;
+        font-size: 15px;
+        cursor: pointer;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-wHMwrlhg.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="title">SNAKE <em>2026</em></div>
+    <div id="hud">
+      <div class="chip-group">
+        <div class="chip">SCORE <span id="score-value">0</span></div>
+        <div class="chip">LEVEL <span id="level-value">1</span></div>
+      </div>
+      <div class="chip">BEST <span id="best-value">0</span></div>
+    </div>
+    <div id="bonus">SPEED ROUND</div>
+    <div id="start-overlay">
+      <div class="panel">
+        <h1>SNAKE <em>2026</em></h1>
+        <p class="tagline">A NEON 3D TAKE ON THE CLASSIC</p>
+        <div class="rules">
+          <div class="row keyboard-only">ARROWS / WASD — STEER</div>
+          <div class="row touch-only">SWIPE — STEER</div>
+          <div class="row"><span class="dot dot-green"></span> GREEN COIN — 1 POINT</div>
+          <div class="row"><span class="dot dot-red"></span> RED COIN — 2 POINTS</div>
+          <div class="row"><span class="dot dot-gold"></span> GOLD COIN — 3 POINTS</div>
+          <div class="row"><span class="dot dot-purple"></span> SPEED ROUND — 100 PTS EACH</div>
+          <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
+        </div>
+        <div class="lb" id="lb-section">
+          <p class="lb-title">LEADERBOARD</p>
+          <ol id="leaderboard"></ol>
+        </div>
+        <p class="best-line">BEST <span id="start-best">0</span></p>
+        <button id="start-button" type="button">START</button>
+      </div>
+    </div>
+    <div id="overlay">
+      <div class="panel">
+        <h1>GAME OVER</h1>
+        <p id="final-score"></p>
+        <div id="name-entry">
+          <p class="ne-label">NEW HIGH SCORE — ENTER YOUR NAME</p>
+          <input id="player-name" maxlength="8" autocomplete="off" placeholder="PLAYER" />
+        </div>
+        <p class="hint" id="restart-hint">PRESS SPACE TO PLAY AGAIN</p>
+      </div>
+    </div>
+    <button id="mute-button" type="button" aria-label="Toggle sound">🔊</button>
+  </body>
+</html>
