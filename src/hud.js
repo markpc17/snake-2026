@@ -10,6 +10,7 @@ export function createHUD() {
   const finalEl = document.getElementById('final-score');
   const restartHint = document.getElementById('restart-hint');
   const bonusEl = document.getElementById('bonus');
+  const starEl = document.getElementById('star');
   const startOverlay = document.getElementById('start-overlay');
   const startBestEl = document.getElementById('start-best');
   const muteButton = document.getElementById('mute-button');
@@ -92,6 +93,14 @@ export function createHUD() {
       }
       bonusEl.textContent = `SPEED ROUND ${Math.max(0, Math.ceil(msLeft / 1000))}`;
       bonusEl.classList.add('visible');
+    },
+    setStar(msLeft) {
+      if (msLeft === null) {
+        starEl.classList.remove('visible');
+        return;
+      }
+      starEl.textContent = `GOLD STAR ${Math.max(0, Math.ceil(msLeft / 1000))}`;
+      starEl.classList.add('visible');
     },
     reset() {
       scoreEl.textContent = '0';
