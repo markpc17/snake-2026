@@ -45,6 +45,16 @@ export function createAudio() {
       tone({ freq: 1319, dur: 0.06, type: 'triangle', vol: 0.2 });
       tone({ freq: 1760, delay: 0.05, dur: 0.1, type: 'triangle', vol: 0.2 });
     },
+    starSpawn() {
+      tone({ freq: 1568, dur: 0.05, type: 'sine', vol: 0.18 });
+      tone({ freq: 2093, delay: 0.05, dur: 0.09, type: 'sine', vol: 0.16 });
+    },
+    starCatch() {
+      tone({ freq: 784, dur: 0.08, type: 'triangle', vol: 0.22 });
+      tone({ freq: 988, delay: 0.07, dur: 0.09, type: 'triangle', vol: 0.22 });
+      tone({ freq: 1319, delay: 0.14, dur: 0.12, type: 'triangle', vol: 0.22 });
+      tone({ freq: 1760, delay: 0.21, dur: 0.22, type: 'triangle', vol: 0.2 });
+    },
     levelUp() {
       tone({ freq: 523, dur: 0.09, type: 'square', vol: 0.12 });
       tone({ freq: 659, delay: 0.09, dur: 0.09, type: 'square', vol: 0.12 });
