@@ -140,6 +140,24 @@
         opacity: 1;
         animation: pulse 1s ease-in-out infinite;
       }
+      #star {
+        position: fixed;
+        top: 96px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 15px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        color: #ffd98a;
+        text-shadow: 0 0 16px rgba(255, 190, 60, 0.9);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        pointer-events: none;
+      }
+      #star.visible {
+        opacity: 1;
+        animation: pulse 1s ease-in-out infinite;
+      }
       @media (max-width: 700px) {
         .chip {
           font-size: 11px;
@@ -241,6 +259,10 @@
       .dot-purple {
         background: #c27bff;
         color: #c27bff;
+      }
+      .dot-goldstar {
+        background: #fff2b0;
+        color: #fff2b0;
       }
       #start-overlay .lb {
         margin-bottom: 16px;
@@ -344,7 +366,7 @@
         cursor: pointer;
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-wHMwrlhg.js"></script>
+    <script type="module" crossorigin src="./assets/index-NiYS7c_d.js"></script>
   </head>
   <body>
     <div id="app"></div>
@@ -357,6 +379,7 @@
       <div class="chip">BEST <span id="best-value">0</span></div>
     </div>
     <div id="bonus">SPEED ROUND</div>
+    <div id="star">GOLD STAR</div>
     <div id="start-overlay">
       <div class="panel">
         <h1>SNAKE <em>2026</em></h1>
@@ -367,6 +390,7 @@
           <div class="row"><span class="dot dot-green"></span> GREEN COIN — 1 POINT</div>
           <div class="row"><span class="dot dot-red"></span> RED COIN — 2 POINTS</div>
           <div class="row"><span class="dot dot-gold"></span> GOLD COIN — 3 POINTS</div>
+          <div class="row"><span class="dot dot-goldstar"></span> GOLD STAR — 1000 POINTS</div>
           <div class="row"><span class="dot dot-purple"></span> SPEED ROUND — 100 PTS EACH</div>
           <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
         </div>
