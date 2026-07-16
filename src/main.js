@@ -38,6 +38,7 @@ attachInput({
     hud.reset();
     lastLevel = 1;
     accumulator = 0;
+    starWasActive = false;
   },
 });
 
@@ -64,6 +65,7 @@ resize();
 let last = performance.now();
 let accumulator = 0;
 let lastLevel = 1;
+let starWasActive = false;
 
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(now - last, 250);
@@ -74,10 +76,16 @@ renderer.setAnimationLoop((now) => {
       game.bonus.timeLeft -= dt;
       if (game.bonus.timeLeft <= 0) game.endBonus();
     }
+    if (game.star) {
+      game.star.timeLeft -= dt;
+      if (game.star.timeLeft <= 0) game.endStar();
+    }
     accumulator += dt;
     while (accumulator >= game.tickMs && game.state === 'running') {
       accumulator -= game.tickMs;
       game.tick();
+      if (game.star && !starWasActive) audio.starSpawn();
+      starWasActive = !!game.star;
       if (game.justAte) {
         hud.setScore(game.score);
         audio.coin(game.justAte);
@@ -95,6 +103,12 @@ renderer.setAnimationLoop((now) => {
         view.coinBurst(game.lastEaten);
         game.justBonus = false;
       }
+      if (game.justStar) {
+        hud.setScore(game.score);
+        audio.starCatch();
+        view.starBurst(game.lastEaten);
+        game.justStar = false;
+      }
       if (game.state === 'gameover') {
         hud.showGameOver(game.score, game.level);
         audio.gameOver();
@@ -104,6 +118,7 @@ renderer.setAnimationLoop((now) => {
 
   hud.setReady(game.state === 'ready');
   hud.setBonus(game.state === 'running' && game.bonus ? game.bonus.timeLeft : null);
+  hud.setStar(game.state === 'running' && game.star ? game.star.timeLeft : null);
   const alpha = game.state === 'running' ? Math.min(accumulator / game.tickMs, 1) : 1;
   view.sync(game, alpha, now / 1000);
   fx.render();
