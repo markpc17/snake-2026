@@ -32,6 +32,7 @@ const BONUS_COINS = 10;
 const BONUS_MS = 20000;
 const BONUS_VALUE = 100;
 const STAR_MS = 5000;
+const STAR_VALUE = 1000;
 
 function pickCoinType() {
   let r = Math.random() * 100;
@@ -83,7 +84,6 @@ export function createGame() {
     game.justBonus = false;
     game.star = null;
     game.justStar = false;
-    game.lastLevelUpScore = 0;
     game.level = 1;
     game.tickMs = BASE_TICK_MS;
     game.state = 'ready';
@@ -234,9 +234,7 @@ export function createGame() {
       game.level = 1 + Math.floor(game.levelScore / POINTS_PER_LEVEL);
       game.tickMs = Math.max(BASE_TICK_MS - (game.level - 1) * 10, MIN_TICK_MS);
       if (game.level > prevLevel) {
-        const intervalPoints = game.levelScore - game.lastLevelUpScore;
-        game.lastLevelUpScore = game.levelScore;
-        startStarRound(intervalPoints);
+        startStarRound(STAR_VALUE);
       } else spawnCoin();
     } else {
       game.snake.pop();
