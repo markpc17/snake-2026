@@ -110,6 +110,29 @@ export function createSceneView(renderer) {
     scene.add(wall);
   }
 
+  // Obstacle pillars — appear from level 3 (game.walls). Pooled; emissive
+  // hue copies the wall rim each frame so they read as part of the boundary.
+  const WALL_POOL = 8;
+  const wallGeo2 = new RoundedBoxGeometry(0.86, 1.0, 0.86, 4, 0.18);
+  const wallMeshes = [];
+  for (let i = 0; i < WALL_POOL; i++) {
+    const mesh = new THREE.Mesh(
+      wallGeo2,
+      new THREE.MeshStandardMaterial({
+        color: 0x0a1230,
+        roughness: 0.3,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.92,
+        emissive: 0x1257ff,
+        emissiveIntensity: 0.5,
+      })
+    );
+    mesh.visible = false;
+    scene.add(mesh);
+    wallMeshes.push(mesh);
+  }
+
   // Snake segments — rounded emissive blocks, pooled to match snake length
   const segGeo = new RoundedBoxGeometry(0.88, 0.82, 0.88, 4, 0.3);
   const snakeGroup = new THREE.Group();
@@ -230,7 +253,9 @@ export function createSceneView(renderer) {
     const cc = COIN_COLORS[eaten.name] || COIN_COLORS.gold;
     const col = new THREE.Color(cc.color);
     cellToWorld(eaten, 0.55, burstPos);
-    for (let i = 0; i < 26 && particles.length < MAX_PARTICLES; i++) {
+    // Bigger bursts as the combo climbs
+    const count = 26 + (eaten.multiplier ? (eaten.multiplier - 1) * 14 : 0);
+    for (let i = 0; i < count && particles.length < MAX_PARTICLES; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 1 + Math.random() * 2.2;
       particles.push({
@@ -332,6 +357,19 @@ export function createSceneView(renderer) {
 
     // Wall hue shifts each level so levels feel distinct
     wallMat.emissive.setHSL((0.62 + (game.level - 1) * 0.11) % 1, 0.9, 0.5);
+
+    const wallsList = game.walls || [];
+    for (let i = 0; i < wallMeshes.length; i++) {
+      const mesh = wallMeshes[i];
+      if (i < wallsList.length) {
+        mesh.visible = true;
+        cellToWorld(wallsList[i], 0.5, mesh.position);
+        mesh.material.emissive.copy(wallMat.emissive);
+        mesh.material.emissiveIntensity = 0.45 + 0.15 * Math.sin(time * 2.5 + i * 1.3);
+      } else {
+        mesh.visible = false;
+      }
+    }
 
     if (game.coin) {
       coinGroup.visible = true;

@@ -158,6 +158,62 @@
         opacity: 1;
         animation: pulse 1s ease-in-out infinite;
       }
+      #combo {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 15px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        color: #6ef7ff;
+        text-shadow: 0 0 16px rgba(56, 224, 255, 0.9);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+      }
+      #combo.visible {
+        opacity: 1;
+        animation: pulse 0.8s ease-in-out infinite;
+      }
+      #boost {
+        position: fixed;
+        bottom: 22px;
+        left: 24px;
+        font-size: 13px;
+        letter-spacing: 0.35em;
+        text-indent: 0.35em;
+        color: #ff9e4d;
+        text-shadow: 0 0 16px rgba(255, 140, 40, 0.9);
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        pointer-events: none;
+      }
+      #boost.visible {
+        opacity: 1;
+        animation: pulse 0.5s ease-in-out infinite;
+      }
+      #paused {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3, 5, 14, 0.5);
+        backdrop-filter: blur(3px);
+        font-size: 22px;
+        letter-spacing: 0.5em;
+        text-indent: 0.5em;
+        color: #9feaff;
+        text-shadow: 0 0 18px rgba(56, 224, 255, 0.9);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+      }
+      #paused.visible {
+        opacity: 1;
+      }
       @media (max-width: 700px) {
         .chip {
           font-size: 11px;
@@ -263,6 +319,11 @@
       .dot-goldstar {
         background: #fff2b0;
         color: #fff2b0;
+      }
+      .dot-wall {
+        background: #4da3ff;
+        color: #4da3ff;
+        border-radius: 2px;
       }
       #start-overlay .lb {
         margin-bottom: 16px;
@@ -379,18 +440,26 @@
     </div>
     <div id="bonus">SPEED ROUND</div>
     <div id="star">GOLD STAR</div>
+    <div id="combo">COMBO ×2</div>
+    <div id="boost">BOOST</div>
+    <div id="paused">PAUSED</div>
     <div id="start-overlay">
       <div class="panel">
         <h1>SNAKE <em>2026</em></h1>
         <p class="tagline">A NEON 3D TAKE ON THE CLASSIC</p>
         <div class="rules">
           <div class="row keyboard-only">ARROWS / WASD — STEER</div>
+          <div class="row keyboard-only">P / ESC — PAUSE</div>
+          <div class="row keyboard-only">HOLD SPACE — BOOST (−1 PT/SEC)</div>
           <div class="row touch-only">SWIPE — STEER</div>
+          <div class="row touch-only">SECOND FINGER — BOOST (−1 PT/SEC)</div>
           <div class="row"><span class="dot dot-green"></span> GREEN COIN — 1 POINT</div>
           <div class="row"><span class="dot dot-red"></span> RED COIN — 2 POINTS</div>
           <div class="row"><span class="dot dot-gold"></span> GOLD COIN — 3 POINTS</div>
           <div class="row"><span class="dot dot-goldstar"></span> GOLD STAR — 1000 POINTS</div>
           <div class="row"><span class="dot dot-purple"></span> SPEED ROUND — 100 PTS EACH</div>
+          <div class="row">CHAIN COINS FAST — COMBO UP TO ×4</div>
+          <div class="row"><span class="dot dot-wall"></span> NEON BLOCKS FROM LEVEL 3 — AVOID</div>
           <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
         </div>
         <div class="lb" id="lb-section">

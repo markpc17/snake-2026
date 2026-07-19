@@ -34,6 +34,21 @@ const BONUS_VALUE = 100;
 const STAR_MS = 5000;
 const STAR_VALUE = 1000;
 
+// Combo: chaining normal coins inside the window multiplies their score
+// (up to COMBO_MAX×). Leveling still tracks base coin values only, so the
+// speed curve is unaffected. main.js decrements combo.timeLeft in real time.
+const COMBO_WINDOW_MS = 3000;
+const COMBO_MAX = 4;
+
+// Obstacles: neon blocks appear from WALL_START_LEVEL, a fresh random layout
+// each level-up. Placement keeps them off the border (no dead-end corridors
+// against the rim), non-adjacent to each other (no long barriers), and well
+// clear of the snake's head so a layout never drops in front of the player.
+const WALL_START_LEVEL = 3;
+const WALLS_PER_LEVEL = 2;
+const MAX_WALLS = 8;
+const WALL_HEAD_CLEARANCE = 4; // Chebyshev distance from the head
+
 function pickCoinType() {
   let r = Math.random() * 100;
   for (const t of COIN_TYPES) {
@@ -53,7 +68,9 @@ export function createGame() {
     justBonus: false,
     star: null, // { x, y, timeLeft, bonusPoints } during the gold-star round
     justStar: false,
-    lastEaten: null, // { x, y, name, value } of the most recent pickup (for FX)
+    lastEaten: null, // { x, y, name, value, multiplier? } of the most recent pickup (for FX)
+    combo: { multiplier: 1, timeLeft: 0 },
+    walls: [], // [{x,y}] obstacle blocks, refreshed each level-up from level 3
     level: 1,
     tickMs: BASE_TICK_MS,
     state: 'ready', // 'ready' | 'running' | 'gameover'
@@ -84,6 +101,8 @@ export function createGame() {
     game.justBonus = false;
     game.star = null;
     game.justStar = false;
+    game.combo = { multiplier: 1, timeLeft: 0 };
+    game.walls = [];
     game.level = 1;
     game.tickMs = BASE_TICK_MS;
     game.state = 'ready';
@@ -120,7 +139,9 @@ export function createGame() {
   }
 
   function freeCells() {
-    const taken = new Set(game.snake.map((c) => `${c.x},${c.y}`));
+    const taken = new Set(
+      [...game.snake, ...game.walls].map((c) => `${c.x},${c.y}`)
+    );
     const free = [];
     for (let x = 0; x < GRID; x++) {
       for (let y = 0; y < GRID; y++) {
@@ -128,6 +149,31 @@ export function createGame() {
       }
     }
     return free;
+  }
+
+  function spawnWalls() {
+    const count = Math.min(
+      Math.max(game.level - (WALL_START_LEVEL - 1), 0) * WALLS_PER_LEVEL,
+      MAX_WALLS
+    );
+    const head = game.snake[0];
+    const taken = new Set(game.snake.map((c) => `${c.x},${c.y}`));
+    const walls = [];
+    const ok = (x, y) =>
+      x >= 1 &&
+      x < GRID - 1 && // off the border — no dead ends against the rim
+      y >= 1 &&
+      y < GRID - 1 &&
+      !taken.has(`${x},${y}`) &&
+      Math.max(Math.abs(x - head.x), Math.abs(y - head.y)) >= WALL_HEAD_CLEARANCE &&
+      !walls.some((w) => Math.abs(w.x - x) + Math.abs(w.y - y) <= 2); // spaced out
+    let guard = 500;
+    while (walls.length < count && guard--) {
+      const x = 1 + Math.floor(Math.random() * (GRID - 2));
+      const y = 1 + Math.floor(Math.random() * (GRID - 2));
+      if (ok(x, y)) walls.push({ x, y });
+    }
+    game.walls = walls;
   }
 
   function startBonus() {
@@ -172,6 +218,11 @@ export function createGame() {
     const next = { x: head.x + game.dir.x, y: head.y + game.dir.y };
 
     if (next.x < 0 || next.x >= GRID || next.y < 0 || next.y >= GRID) {
+      game.state = 'gameover';
+      return;
+    }
+
+    if (game.walls.some((w) => w.x === next.x && w.y === next.y)) {
       game.state = 'gameover';
       return;
     }
@@ -227,13 +278,17 @@ export function createGame() {
     game.snake.unshift(next);
     if (growing) {
       const prevLevel = game.level;
-      game.lastEaten = { ...game.coin };
-      game.score += game.coin.value;
-      game.levelScore += game.coin.value;
+      game.combo.multiplier =
+        game.combo.timeLeft > 0 ? Math.min(game.combo.multiplier + 1, COMBO_MAX) : 1;
+      game.combo.timeLeft = COMBO_WINDOW_MS;
+      game.lastEaten = { ...game.coin, multiplier: game.combo.multiplier };
+      game.score += game.coin.value * game.combo.multiplier;
+      game.levelScore += game.coin.value; // leveling ignores the multiplier
       game.justAte = game.coin.value; // truthy; main.js reads the value for audio
       game.level = 1 + Math.floor(game.levelScore / POINTS_PER_LEVEL);
       game.tickMs = Math.max(BASE_TICK_MS - (game.level - 1) * 10, MIN_TICK_MS);
       if (game.level > prevLevel) {
+        spawnWalls(); // fresh layout before the star/bonus rounds begin
         startStarRound(STAR_VALUE);
       } else spawnCoin();
     } else {

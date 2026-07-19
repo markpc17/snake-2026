@@ -11,6 +11,9 @@ export function createHUD() {
   const restartHint = document.getElementById('restart-hint');
   const bonusEl = document.getElementById('bonus');
   const starEl = document.getElementById('star');
+  const comboEl = document.getElementById('combo');
+  const pausedEl = document.getElementById('paused');
+  const boostEl = document.getElementById('boost');
   const startOverlay = document.getElementById('start-overlay');
   const startBestEl = document.getElementById('start-best');
   const muteButton = document.getElementById('mute-button');
@@ -93,6 +96,21 @@ export function createHUD() {
       }
       bonusEl.textContent = `SPEED ROUND ${Math.max(0, Math.ceil(msLeft / 1000))}`;
       bonusEl.classList.add('visible');
+    },
+    setCombo(multiplier) {
+      // Only worth showing once a chain is actually going
+      if (multiplier === null || multiplier < 2) {
+        comboEl.classList.remove('visible');
+        return;
+      }
+      comboEl.textContent = `COMBO ×${multiplier}`;
+      comboEl.classList.add('visible');
+    },
+    setPaused(paused) {
+      pausedEl.classList.toggle('visible', paused);
+    },
+    setBoost(active) {
+      boostEl.classList.toggle('visible', active);
     },
     setStar(msLeft) {
       if (msLeft === null) {

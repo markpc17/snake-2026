@@ -34,9 +34,10 @@ export function createAudio() {
       muted = !muted;
       return muted;
     },
-    coin(value = 1) {
-      // Higher-value coins chime higher; gold gets a third note
-      const base = [0, 659, 784, 988][value] || 659;
+    coin(value = 1, multiplier = 1) {
+      // Higher-value coins chime higher; gold gets a third note.
+      // An active combo nudges the whole chime up so chains feel escalating.
+      const base = ([0, 659, 784, 988][value] || 659) * (1 + (multiplier - 1) * 0.12);
       tone({ freq: base, dur: 0.07, type: 'triangle', vol: 0.25 });
       tone({ freq: base * 1.33, delay: 0.07, dur: 0.12, type: 'triangle', vol: 0.25 });
       if (value >= 3) tone({ freq: base * 2, delay: 0.16, dur: 0.14, type: 'triangle', vol: 0.22 });
