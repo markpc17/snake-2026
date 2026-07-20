@@ -17,9 +17,11 @@ There is no lint or test setup in this repo — no linter config, no test framew
 
 Pushing to `main` triggers `.github/workflows/deploy.yml`, which builds with Vite and publishes `dist/` to GitHub Pages. `vite.config.js` uses `base: './'` so the build works from the Pages subpath.
 
+The global leaderboard is backed by a Supabase project (`snake_scores` table). `src/config.js` holds the project URL and a **publishable** anon key — this key is meant to be public; Row-Level Security on the table (public `SELECT` + `INSERT` only) is the security boundary, not the key. There is no other server component.
+
 ## Architecture
 
-Snake 2026 is a single-page Three.js game with no framework, no build-time code generation, and no server component — `src/main.js` is the only entry point (loaded as a module from `index.html`) and wires together six independent modules by passing plain callback objects, not a shared event bus or global store.
+Snake 2026 is a single-page Three.js game with no framework and no build-time code generation. The only backend is a Supabase-hosted leaderboard reached over plain `fetch` (see Deployment); there is no app server. `src/main.js` is the only entry point (loaded as a module from `index.html`) and wires together the gameplay/rendering modules by passing plain callback objects, not a shared event bus or global store.
 
 **Simulation/rendering split is the core design decision.** `game.js` is pure logic operating on a 17×17 grid (`GRID`), with zero rendering or DOM concerns — it's the piece to read first when changing rules (coin values, speed curve, bonus rounds, collision). `scene.js` never mutates game state; it only reads `game.snake`/`game.coin`/`game.bonus` and maps grid cells to world space via `cellToWorld`.
 
@@ -40,7 +42,9 @@ Snake 2026 is a single-page Three.js game with no framework, no build-time code 
 - `scene.js` — Three.js scene graph, camera, lighting, board/wall meshes, obstacle pillar pool, snake segment pooling, coin visuals, particle burst + color-ripple FX. Imports `GRID` from `game.js` only.
 - `effects.js` — post-processing chain (`EffectComposer` + `UnrealBloomPass` for the neon glow).
 - `input.js` — keyboard (arrows/WASD, P/Esc pause, Space boost-hold) and pointer-based swipe/tap/two-finger-boost handling for touch; emits `onDirection`/`onRestart`/`onMute`/`onInteract`/`onPause`/`onBoost` callbacks, has no knowledge of game state.
-- `hud.js` — DOM overlay updates (score/level/bonus timer, combo/boost/paused indicators, start/game-over panels) and `localStorage`-backed best score + 5-entry leaderboard (keys `snake2026.best`, `snake2026.leaderboard`).
+- `hud.js` — DOM overlay updates (score/level/bonus timer, combo/boost/paused indicators, start/game-over panels), `localStorage`-backed personal best (key `snake2026.best`), and the global leaderboard UI. It loads the top scores via `leaderboard.js` on startup (`boardState`: `'loading' | 'ready' | 'offline'`), decides whether a game-over run qualifies against the loaded cutoff, and on restart submits the run fire-and-forget through `commitPending()` — a failed submit degrades to an "offline" board and never blocks the restart. Names are sanitised on submit and HTML-escaped on render.
+- `leaderboard.js` — thin `fetch` wrapper over Supabase's PostgREST API (no SDK): `fetchTop()` reads the top `TOP_N` (10) scores ordered by score desc then oldest-first, and `submit()` records a run. Both reject on HTTP/network error so `hud.js` can degrade gracefully.
+- `config.js` — Supabase project URL and publishable key for `leaderboard.js` (see Deployment).
 - `audio.js` — all sound is synthesized via Web Audio oscillators (no audio assets); `unlock()` must be called from a user gesture before any tone plays (iOS autoplay restriction).
 - `main.js` — bootstraps the renderer and all modules, owns the animation loop, and is the only place that connects game events to HUD/audio/view side effects. Also exposes `window.__game`, `window.__hud`, `window.__view` as debug hooks for driving the game from the console or e2e checks.
 
