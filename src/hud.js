@@ -1,6 +1,19 @@
+import { fetchTop, submit, TOP_N } from './leaderboard.js';
+
 const BEST_KEY = 'snake2026.best';
-const LB_KEY = 'snake2026.leaderboard';
-const LB_SIZE = 5;
+
+// Names arrive from a shared remote board, so escape on render as defense in
+// depth even though they're sanitised on submit.
+function escapeHtml(s) {
+  return String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+  );
+}
+
+function sanitizeName(raw) {
+  return raw.toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 8) || 'PLAYER';
+}
 
 export function createHUD() {
   const scoreEl = document.getElementById('score-value');
@@ -31,11 +44,7 @@ export function createHUD() {
   const nameEntry = document.getElementById('name-entry');
   const nameInput = document.getElementById('player-name');
   let board = [];
-  try {
-    board = JSON.parse(localStorage.getItem(LB_KEY)) || [];
-  } catch {
-    board = [];
-  }
+  let boardState = 'loading'; // 'loading' | 'ready' | 'offline'
   let pending = null; // { score, level } awaiting a name, committed on restart
 
   // Keep typing in the name field away from the game's key handlers
@@ -45,16 +54,42 @@ export function createHUD() {
   });
 
   function renderBoard() {
-    lbSection.style.display = board.length ? '' : 'none';
+    lbSection.style.display = '';
+    if (boardState === 'loading') {
+      lbList.innerHTML = '<li class="lb-note">Loading…</li>';
+      return;
+    }
+    if (boardState === 'offline') {
+      lbList.innerHTML = '<li class="lb-note">Leaderboard offline</li>';
+      return;
+    }
+    if (!board.length) {
+      lbList.innerHTML = '<li class="lb-note">No scores yet — be the first!</li>';
+      return;
+    }
     lbList.innerHTML = board
       .map(
         (entry, i) =>
-          `<li><span>${i + 1}. ${entry.name}</span>` +
+          `<li><span>${i + 1}. ${escapeHtml(entry.name)}</span>` +
           `<span class="lb-score">${entry.score} · L${entry.level}</span></li>`
       )
       .join('');
   }
-  renderBoard();
+
+  async function refreshBoard() {
+    boardState = 'loading';
+    renderBoard();
+    try {
+      board = await fetchTop();
+      boardState = 'ready';
+    } catch (err) {
+      console.warn('leaderboard unavailable', err);
+      board = [];
+      boardState = 'offline';
+    }
+    renderBoard();
+  }
+  refreshBoard();
 
   return {
     setScore(score) {
@@ -67,8 +102,11 @@ export function createHUD() {
     },
     showGameOver(score, level) {
       finalEl.textContent = `SCORE ${score} · BEST ${best}`;
-      const qualifies =
-        score > 0 && (board.length < LB_SIZE || score > board[board.length - 1].score);
+      // The global cutoff is only known once the board has loaded and is full;
+      // otherwise offer the entry and let the server decide the ranking.
+      const cutoff =
+        boardState === 'ready' && board.length >= TOP_N ? board[board.length - 1].score : 0;
+      const qualifies = score > 0 && score > cutoff;
       pending = qualifies ? { score, level } : null;
       if (qualifies) nameInput.value = '';
       nameEntry.style.display = qualifies ? 'block' : 'none';
@@ -76,15 +114,18 @@ export function createHUD() {
     },
     commitPending() {
       if (!pending) return;
-      const name =
-        nameInput.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 8) || 'PLAYER';
-      board.push({ ...pending, name, date: new Date().toISOString().slice(0, 10) });
-      board.sort((a, b) => b.score - a.score);
-      board = board.slice(0, LB_SIZE);
-      localStorage.setItem(LB_KEY, JSON.stringify(board));
+      const entry = { ...pending, name: sanitizeName(nameInput.value) };
       pending = null;
       nameInput.blur();
-      renderBoard();
+      // Fire-and-forget: submit to the global board, then reconcile the view.
+      // A failed submit must never block the restart the player just triggered.
+      submit(entry)
+        .then(() => refreshBoard())
+        .catch((err) => {
+          console.warn('score submit failed', err);
+          boardState = 'offline';
+          renderBoard();
+        });
     },
     setLevel(level) {
       levelEl.textContent = level;

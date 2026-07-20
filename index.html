@@ -353,6 +353,11 @@
       #leaderboard .lb-score {
         color: #ffd98a;
       }
+      #leaderboard .lb-note {
+        justify-content: center;
+        color: #7fa8c9;
+        font-style: italic;
+      }
       #name-entry {
         display: none;
         margin-bottom: 16px;
@@ -463,8 +468,8 @@
           <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
         </div>
         <div class="lb" id="lb-section">
-          <p class="lb-title">LEADERBOARD</p>
-          <ol id="leaderboard"></ol>
+          <p class="lb-title">GLOBAL TOP 10</p>
+          <ol id="leaderboard"><li class="lb-note">Loading…</li></ol>
         </div>
         <p class="best-line">BEST <span id="start-best">0</span></p>
         <button id="start-button" type="button">START</button>
