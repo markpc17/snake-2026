@@ -34,6 +34,17 @@ const BONUS_VALUE = 100;
 const STAR_MS = 5000;
 const STAR_VALUE = 1000;
 
+// Round 3's speed round is special: a single blue heart that, when eaten,
+// explodes and scatters HEART_COINS hearts across the board, each worth
+// HEART_VALUE. The trigger heart is a non-scoring fuse.
+const HEART_LEVEL = 3;
+const HEART_COINS = 20;
+const HEART_VALUE = 250;
+
+// Reward for growing the snake: at game over the snake explodes and awards
+// this many points per segment it grew beyond its starting length.
+const GROWTH_BONUS_PER_SEGMENT = 100;
+
 // Combo: chaining normal coins inside the window multiplies their score
 // (up to COMBO_MAX×). Leveling still tracks base coin values only, so the
 // speed curve is unaffected. main.js decrements combo.timeLeft in real time.
@@ -64,8 +75,9 @@ export function createGame() {
     coin: null,
     score: 0,
     levelScore: 0,
-    bonus: null, // { coins: [{x,y}], timeLeft, collected } during a speed round
+    bonus: null, // { type, coins: [{x,y}], timeLeft, collected, value, fuse? } during a speed round
     justBonus: false,
+    justHeartBurst: null, // { x, y } one-shot when the round-3 trigger heart explodes
     star: null, // { x, y, timeLeft, bonusPoints } during the gold-star round
     justStar: false,
     lastEaten: null, // { x, y, name, value, multiplier? } of the most recent pickup (for FX)
@@ -75,6 +87,8 @@ export function createGame() {
     tickMs: BASE_TICK_MS,
     state: 'ready', // 'ready' | 'running' | 'gameover'
     justAte: false,
+    growthBonus: 0, // points awarded for grown segments at game over
+    justDie: false, // one-shot: snake should explode this frame
     dir: DIRS.up,
     dirQueue: [],
     reset,
@@ -99,6 +113,7 @@ export function createGame() {
     game.levelScore = 0;
     game.bonus = null;
     game.justBonus = false;
+    game.justHeartBurst = null;
     game.star = null;
     game.justStar = false;
     game.combo = { multiplier: 1, timeLeft: 0 };
@@ -107,6 +122,8 @@ export function createGame() {
     game.tickMs = BASE_TICK_MS;
     game.state = 'ready';
     game.justAte = false;
+    game.growthBonus = 0;
+    game.justDie = false;
     spawnCoin();
   }
 
@@ -176,14 +193,43 @@ export function createGame() {
     game.walls = walls;
   }
 
+  // Single game-over choke point: award the growth reward and flag the
+  // explosion. Called before the head advances, so game.snake is still the
+  // pre-crash body the explosion bursts from.
+  function die() {
+    const grown = Math.max(0, game.snake.length - START.length);
+    game.growthBonus = grown * GROWTH_BONUS_PER_SEGMENT;
+    game.score += game.growthBonus;
+    game.state = 'gameover';
+    game.justDie = true;
+  }
+
   function startBonus() {
+    game.coin = null;
+    if (game.level === HEART_LEVEL) {
+      startHeartBonus();
+      return;
+    }
     const free = freeCells();
     const coins = [];
     while (coins.length < BONUS_COINS && free.length) {
       coins.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
     }
-    game.coin = null;
-    game.bonus = { coins, timeLeft: BONUS_MS, collected: 0 };
+    game.bonus = { type: 'normal', coins, timeLeft: BONUS_MS, collected: 0, value: BONUS_VALUE };
+  }
+
+  // Round-3 speed round: one blue heart that explodes into HEART_COINS on pickup.
+  function startHeartBonus() {
+    const free = freeCells();
+    const cell = free.length ? free[Math.floor(Math.random() * free.length)] : null;
+    game.bonus = {
+      type: 'heart',
+      coins: cell ? [cell] : [],
+      timeLeft: BONUS_MS,
+      collected: 0,
+      value: HEART_VALUE,
+      fuse: true,
+    };
   }
 
   function endBonus() {
@@ -218,31 +264,49 @@ export function createGame() {
     const next = { x: head.x + game.dir.x, y: head.y + game.dir.y };
 
     if (next.x < 0 || next.x >= GRID || next.y < 0 || next.y >= GRID) {
-      game.state = 'gameover';
+      die();
       return;
     }
 
     if (game.walls.some((w) => w.x === next.x && w.y === next.y)) {
-      game.state = 'gameover';
+      die();
       return;
     }
 
-    // Speed round: no growth, purple coins are pure score
+    // Speed round: no growth, bonus coins are pure score
     if (game.bonus) {
       if (game.snake.slice(0, -1).some((c) => c.x === next.x && c.y === next.y)) {
-        game.state = 'gameover';
+        die();
         return;
       }
       game.snake.unshift(next);
       game.snake.pop();
       const hit = game.bonus.coins.findIndex((c) => c.x === next.x && c.y === next.y);
       if (hit >= 0) {
-        game.bonus.coins.splice(hit, 1);
-        game.bonus.collected += 1;
-        game.score += BONUS_VALUE;
-        game.justBonus = true;
-        game.lastEaten = { x: next.x, y: next.y, name: 'purple', value: BONUS_VALUE };
-        if (!game.bonus.coins.length) endBonus();
+        if (game.bonus.type === 'heart' && game.bonus.fuse) {
+          // Trigger heart: a non-scoring fuse that explodes into HEART_COINS hearts
+          game.bonus.coins.splice(hit, 1);
+          game.bonus.fuse = false;
+          const free = freeCells(); // already excludes the snake and walls
+          const coins = [];
+          while (coins.length < HEART_COINS && free.length) {
+            coins.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
+          }
+          game.bonus.coins = coins;
+          game.justHeartBurst = { x: next.x, y: next.y };
+        } else {
+          game.bonus.coins.splice(hit, 1);
+          game.bonus.collected += 1;
+          game.score += game.bonus.value;
+          game.justBonus = true;
+          game.lastEaten = {
+            x: next.x,
+            y: next.y,
+            name: game.bonus.type === 'heart' ? 'blue' : 'purple',
+            value: game.bonus.value,
+          };
+          if (!game.bonus.coins.length) endBonus();
+        }
       }
       return;
     }
@@ -252,7 +316,7 @@ export function createGame() {
       const eating = next.x === game.star.x && next.y === game.star.y;
       const body = eating ? game.snake : game.snake.slice(0, -1);
       if (body.some((c) => c.x === next.x && c.y === next.y)) {
-        game.state = 'gameover';
+        die();
         return;
       }
       game.snake.unshift(next);
@@ -271,7 +335,7 @@ export function createGame() {
     // The tail cell vacates this tick unless the snake grows into a coin.
     const body = growing ? game.snake : game.snake.slice(0, -1);
     if (body.some((c) => c.x === next.x && c.y === next.y)) {
-      game.state = 'gameover';
+      die();
       return;
     }
 

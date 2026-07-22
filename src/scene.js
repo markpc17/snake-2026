@@ -33,6 +33,25 @@ function createStarGeometry() {
   });
 }
 
+function createHeartGeometry() {
+  // Classic heart: dip at top-centre, two bézier lobes, meeting at a bottom point.
+  const shape = new THREE.Shape();
+  const s = 0.34; // overall scale
+  shape.moveTo(0, 0.25 * s);
+  shape.bezierCurveTo(0, 0.6 * s, -0.6 * s, 0.9 * s, -0.6 * s, 0.3 * s);
+  shape.bezierCurveTo(-0.6 * s, -0.1 * s, -0.2 * s, -0.35 * s, 0, -0.7 * s);
+  shape.bezierCurveTo(0.2 * s, -0.35 * s, 0.6 * s, -0.1 * s, 0.6 * s, 0.3 * s);
+  shape.bezierCurveTo(0.6 * s, 0.9 * s, 0, 0.6 * s, 0, 0.25 * s);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.02,
+    bevelSegments: 2,
+  });
+}
+
 export function createSceneView(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x04060f);
@@ -162,6 +181,7 @@ export function createSceneView(renderer) {
     red: { color: 0xff5c66, emissive: 0xff1a30, light: 0xff5560 },
     gold: { color: 0xffc94d, emissive: 0xff9a00, light: 0xffb340 },
     purple: { color: 0xc27bff, emissive: 0x8a2bff, light: 0xb266ff },
+    blue: { color: 0x4da3ff, emissive: 0x1257ff, light: 0x4da3ff },
   };
   const coinGroup = new THREE.Group();
   const coin = new THREE.Mesh(
@@ -202,7 +222,10 @@ export function createSceneView(renderer) {
   starGroup.visible = false;
   scene.add(starGroup);
 
-  // Speed-round purple coin pool (no per-coin lights; emissive + bloom)
+  // Speed-round pickup pool (no per-coin lights; emissive + bloom). Each slot
+  // carries both shapes: a purple cylinder for normal rounds and a blue heart
+  // for round 3; sync() shows one per the active round type. Sized for the
+  // 20-heart round.
   const bonusMat = new THREE.MeshStandardMaterial({
     color: 0xc27bff,
     metalness: 1,
@@ -210,21 +233,31 @@ export function createSceneView(renderer) {
     emissive: 0x8a2bff,
     emissiveIntensity: 0.7,
   });
+  const bonusHeartMat = new THREE.MeshStandardMaterial({
+    color: COIN_COLORS.blue.color,
+    metalness: 1,
+    roughness: 0.25,
+    emissive: COIN_COLORS.blue.emissive,
+    emissiveIntensity: 0.8,
+  });
   const bonusGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.12, 32);
+  const bonusHeartGeo = createHeartGeometry();
   const bonusCoins = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 20; i++) {
     const grp = new THREE.Group();
-    const mesh = new THREE.Mesh(bonusGeo, bonusMat);
-    mesh.rotation.x = Math.PI / 2;
-    grp.add(mesh);
+    const cyl = new THREE.Mesh(bonusGeo, bonusMat);
+    cyl.rotation.x = Math.PI / 2;
+    const heart = new THREE.Mesh(bonusHeartGeo, bonusHeartMat);
+    grp.add(cyl);
+    grp.add(heart);
     grp.visible = false;
     scene.add(grp);
-    bonusCoins.push(grp);
+    bonusCoins.push({ grp, cyl, heart });
   }
 
   // Pickup FX: additive point-sprite bursts plus a color ripple that travels
   // head-to-tail. Both advance on clamped dt so throttled frames stay stable.
-  const MAX_PARTICLES = 240;
+  const MAX_PARTICLES = 480;
   const particleGeo = new THREE.BufferGeometry();
   const particlePos = new Float32Array(MAX_PARTICLES * 3);
   const particleCol = new Float32Array(MAX_PARTICLES * 3);
@@ -300,6 +333,37 @@ export function createSceneView(renderer) {
         g: col.g,
         b: col.b,
       });
+    }
+  }
+
+  // Game-over blast: a hot burst at every snake segment as it explodes.
+  const EXPLODE_COLORS = [0xff2244, 0xff7a3d, 0xffd23d, 0xffffff].map(
+    (hex) => new THREE.Color(hex)
+  );
+  function snakeExplode(cells) {
+    if (!cells || !cells.length) return;
+    const per = Math.max(3, Math.floor((MAX_PARTICLES * 0.9) / cells.length));
+    for (const cell of cells) {
+      cellToWorld(cell, SEG_Y, burstPos);
+      for (let i = 0; i < per && particles.length < MAX_PARTICLES; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 3;
+        const col = EXPLODE_COLORS[Math.floor(Math.random() * EXPLODE_COLORS.length)];
+        particles.push({
+          x: burstPos.x,
+          y: burstPos.y,
+          z: burstPos.z,
+          vx: Math.cos(a) * speed,
+          vy: 2 + Math.random() * 3,
+          vz: Math.sin(a) * speed,
+          life: 0,
+          ttl: 0.6 + Math.random() * 0.5,
+          gravity: 5,
+          r: col.r,
+          g: col.g,
+          b: col.b,
+        });
+      }
     }
   }
 
@@ -394,11 +458,14 @@ export function createSceneView(renderer) {
       starGroup.visible = false;
     }
 
+    const isHeart = game.bonus && game.bonus.type === 'heart';
     const bonusList = game.bonus && game.state === 'running' ? game.bonus.coins : [];
     for (let i = 0; i < bonusCoins.length; i++) {
-      const grp = bonusCoins[i];
+      const { grp, cyl, heart } = bonusCoins[i];
       if (i < bonusList.length) {
         grp.visible = true;
+        cyl.visible = !isHeart;
+        heart.visible = isHeart;
         cellToWorld(bonusList[i], 0, grp.position);
         grp.position.y = 0.55 + Math.sin(time * 3.1 + i * 1.7) * 0.08;
         grp.rotation.y = time * 3 + i;
@@ -453,5 +520,5 @@ export function createSceneView(renderer) {
     camera.updateProjectionMatrix();
   }
 
-  return { scene, camera, sync, resize, coinBurst, starBurst };
+  return { scene, camera, sync, resize, coinBurst, starBurst, snakeExplode };
 }

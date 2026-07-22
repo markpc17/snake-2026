@@ -21,6 +21,7 @@ export function createHUD() {
   const bestEl = document.getElementById('best-value');
   const overlay = document.getElementById('overlay');
   const finalEl = document.getElementById('final-score');
+  const growthEl = document.getElementById('growth-bonus');
   const restartHint = document.getElementById('restart-hint');
   const bonusEl = document.getElementById('bonus');
   const starEl = document.getElementById('star');
@@ -100,8 +101,11 @@ export function createHUD() {
         localStorage.setItem(BEST_KEY, String(best));
       }
     },
-    showGameOver(score, level) {
+    showGameOver(score, level, growthBonus = 0) {
       finalEl.textContent = `SCORE ${score} · BEST ${best}`;
+      if (growthEl) {
+        growthEl.textContent = growthBonus > 0 ? `+${growthBonus} GROWTH BONUS` : '';
+      }
       // The global cutoff is only known once the board has loaded and is full;
       // otherwise offer the entry and let the server decide the ranking.
       const cutoff =
@@ -164,6 +168,7 @@ export function createHUD() {
     reset() {
       scoreEl.textContent = '0';
       levelEl.textContent = '1';
+      if (growthEl) growthEl.textContent = '';
       overlay.classList.remove('visible');
     },
     setReady(ready) {

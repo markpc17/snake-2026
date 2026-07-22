@@ -144,6 +144,11 @@ renderer.setAnimationLoop((now) => {
         view.coinBurst(game.lastEaten);
         game.justBonus = false;
       }
+      if (game.justHeartBurst) {
+        view.starBurst(game.justHeartBurst); // big confetti explosion at the trigger heart
+        audio.starCatch();
+        game.justHeartBurst = null;
+      }
       if (game.justStar) {
         hud.setScore(game.score);
         audio.starCatch();
@@ -151,7 +156,11 @@ renderer.setAnimationLoop((now) => {
         game.justStar = false;
       }
       if (game.state === 'gameover') {
-        hud.showGameOver(game.score, game.level);
+        if (game.justDie) {
+          view.snakeExplode(game.snake); // reward blast at every segment
+          game.justDie = false;
+        }
+        hud.showGameOver(game.score, game.level, game.growthBonus);
         audio.gameOver();
       }
     }
