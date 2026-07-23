@@ -289,12 +289,40 @@
         opacity: 0.75;
         margin-bottom: 20px;
       }
+      #start-overlay .howto {
+        margin-top: 4px;
+      }
+      #start-overlay .howto summary {
+        list-style: none;
+        cursor: pointer;
+        font-size: 11px;
+        letter-spacing: 0.3em;
+        text-indent: 0.3em;
+        color: #6ef7ff;
+        text-shadow: 0 0 10px rgba(56, 224, 255, 0.6);
+        padding: 6px 0;
+        text-align: center;
+      }
+      #start-overlay .howto summary::-webkit-details-marker {
+        display: none;
+      }
+      #start-overlay .howto summary::before {
+        content: "\25b8";
+        display: inline-block;
+        margin-right: 8px;
+        transition: transform 0.2s ease;
+      }
+      #start-overlay .howto[open] summary::before {
+        transform: rotate(90deg);
+      }
       #start-overlay .rules {
         text-align: left;
         font-size: 12px;
         line-height: 1.7;
         color: #cfeeff;
-        margin-bottom: 18px;
+        margin-top: 12px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(56, 224, 255, 0.18);
         display: flex;
         flex-direction: column;
         gap: 9px;
@@ -336,8 +364,8 @@
         color: #fff2b0;
       }
       .dot-wall {
-        background: #4da3ff;
-        color: #4da3ff;
+        background: #cfe0ff;
+        color: #cfe0ff;
         border-radius: 2px;
       }
       #start-overlay .lb {
@@ -364,6 +392,10 @@
         justify-content: space-between;
         gap: 18px;
         color: #cfeeff;
+      }
+      /* Landing shows only the top 3; TOP_N (10) still drives high-score qualification */
+      #leaderboard li:nth-child(n + 4) {
+        display: none;
       }
       #leaderboard .lb-score {
         color: #ffd98a;
@@ -467,29 +499,32 @@
       <div class="panel">
         <h1>SNAKE <em>2026</em></h1>
         <p class="tagline">A NEON 3D TAKE ON THE CLASSIC</p>
-        <div class="rules">
-          <div class="row keyboard-only">ARROWS / WASD — STEER</div>
-          <div class="row keyboard-only">P / ESC — PAUSE</div>
-          <div class="row keyboard-only">HOLD SPACE — BOOST (−1 PT/SEC)</div>
-          <div class="row touch-only">SWIPE — STEER</div>
-          <div class="row touch-only">SECOND FINGER — BOOST (−1 PT/SEC)</div>
-          <div class="row"><span class="dot dot-green"></span> GREEN COIN — 1 POINT</div>
-          <div class="row"><span class="dot dot-red"></span> RED COIN — 2 POINTS</div>
-          <div class="row"><span class="dot dot-gold"></span> GOLD COIN — 3 POINTS</div>
-          <div class="row"><span class="dot dot-goldstar"></span> GOLD STAR — 1000 POINTS</div>
-          <div class="row"><span class="dot dot-purple"></span> SPEED ROUND — 100 PTS EACH</div>
-          <div class="row"><span class="dot dot-blue"></span> ROUND 3 HEARTS — 250 PTS EACH</div>
-          <div class="row">SNAKE EXPLODES AT GAME OVER — +100 / SEGMENT GROWN</div>
-          <div class="row">CHAIN COINS FAST — COMBO UP TO ×4</div>
-          <div class="row"><span class="dot dot-wall"></span> NEON BLOCKS FROM LEVEL 3 — AVOID</div>
-          <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
-        </div>
         <div class="lb" id="lb-section">
-          <p class="lb-title">GLOBAL TOP 10</p>
+          <p class="lb-title">GLOBAL TOP 3</p>
           <ol id="leaderboard"><li class="lb-note">Loading…</li></ol>
         </div>
         <p class="best-line">BEST <span id="start-best">0</span></p>
         <button id="start-button" type="button">START</button>
+        <details class="howto">
+          <summary>HOW TO PLAY</summary>
+          <div class="rules">
+            <div class="row keyboard-only">ARROWS / WASD — STEER</div>
+            <div class="row keyboard-only">P / ESC — PAUSE</div>
+            <div class="row keyboard-only">HOLD SPACE — BOOST (−1 PT/SEC)</div>
+            <div class="row touch-only">SWIPE — STEER</div>
+            <div class="row touch-only">SECOND FINGER — BOOST (−1 PT/SEC)</div>
+            <div class="row"><span class="dot dot-green"></span> GREEN COIN — 1 POINT</div>
+            <div class="row"><span class="dot dot-red"></span> RED COIN — 2 POINTS</div>
+            <div class="row"><span class="dot dot-gold"></span> GOLD COIN — 3 POINTS</div>
+            <div class="row"><span class="dot dot-goldstar"></span> GOLD STAR — 1000 POINTS</div>
+            <div class="row"><span class="dot dot-purple"></span> SPEED ROUND — 100 PTS EACH</div>
+            <div class="row"><span class="dot dot-blue"></span> ROUND 3 HEARTS — 250 PTS EACH</div>
+            <div class="row">SNAKE EXPLODES AT GAME OVER — +100 / SEGMENT GROWN</div>
+            <div class="row">CHAIN COINS FAST — COMBO UP TO ×4</div>
+            <div class="row"><span class="dot dot-wall"></span> NEON BLOCKS FROM LEVEL 3 — AVOID</div>
+            <div class="row">AVOID WALLS &amp; YOUR OWN TAIL</div>
+          </div>
+        </details>
       </div>
     </div>
     <div id="overlay">

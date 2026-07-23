@@ -40,6 +40,8 @@ const STAR_VALUE = 1000;
 const HEART_LEVEL = 3;
 const HEART_COINS = 20;
 const HEART_VALUE = 250;
+// The heart round gets a little extra time on the clock vs the normal round.
+const HEART_BONUS_MS = BONUS_MS + 3000;
 
 // Reward for growing the snake: at game over the snake explodes and awards
 // this many points per segment it grew beyond its starting length.
@@ -225,7 +227,7 @@ export function createGame() {
     game.bonus = {
       type: 'heart',
       coins: cell ? [cell] : [],
-      timeLeft: BONUS_MS,
+      timeLeft: HEART_BONUS_MS,
       collected: 0,
       value: HEART_VALUE,
       fuse: true,
